@@ -1,0 +1,56 @@
+name: Publish ANUBIS CSI provider image
+
+on:
+  push:
+    tags:
+      - "anubis-csi-provider-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-anubis-csi-provider-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: rivergate-anubis-csi-provider
+      - uses: actions/checkout@v4
+        with:
+          repository: rivergate-dev/rivergate-sdk-go
+          path: rivergate-sdk-go
+      - name: Validate release version
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#anubis-csi-provider-v}"
+          if [[ "$version" == "$RELEASE_TAG" ]] || ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "Tag must be anubis-csi-provider-v followed by a semantic version" >&2
+            exit 1
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and publish image
+        env:
+          IMAGE_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          docker buildx build \
+            --file rivergate-anubis-csi-provider/Dockerfile \
+            --build-context rivergate-sdk-go=rivergate-sdk-go \
+            --tag "ghcr.io/rivergate-dev/rivergate-anubis-csi-provider:$IMAGE_VERSION" \
+            --push \
+            rivergate-anubis-csi-provider

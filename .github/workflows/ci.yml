@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: rivergate-anubis-csi-provider
+      - uses: actions/checkout@v7
+        with:
+          repository: rivergate-dev/rivergate-sdk-go
+          path: rivergate-sdk-go
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: rivergate-anubis-csi-provider/go.mod
+          cache: true
+          cache-dependency-path: rivergate-anubis-csi-provider/go.sum
+      - run: go test ./...
+        working-directory: rivergate-anubis-csi-provider
+      - run: go vet ./...
+        working-directory: rivergate-anubis-csi-provider
+      - run: go build ./cmd/rivergate-anubis-csi-provider
+        working-directory: rivergate-anubis-csi-provider
